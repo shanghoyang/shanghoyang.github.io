@@ -156,6 +156,18 @@ details.block summary .ct::after{content:" +";color:var(--yolk)}
 details.block[open] summary .ct::after{content:" −"}
 details.block ol.refs{margin-top:var(--s3)}
 
+/* student roster */
+.roster-h{display:flex;flex-wrap:wrap;gap:.3rem 1rem;align-items:baseline;margin-bottom:var(--s3)}
+.roster-h span{font-size:var(--s2);color:var(--ink-2)}
+ol.roster{list-style:none;margin:var(--s3) 0 0;padding:0;display:flex;flex-direction:column;gap:.95rem}
+ol.roster li{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:.15rem var(--s4);font-size:var(--s2);line-height:1.6}
+ol.roster .who b{display:block;color:var(--ink);font-weight:700}
+ol.roster .who small{display:block;font-size:var(--s1);color:var(--ink-2)}
+ol.roster .topic{color:var(--ink-2);overflow-wrap:anywhere}
+ol.roster.bare{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.95rem var(--s4)}
+ol.roster.bare li{display:block}
+@media (max-width:640px){ol.roster li{grid-template-columns:minmax(0,1fr)}}
+
 /* students, service */
 .cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s5)}
 @media (max-width:760px){.cols3{grid-template-columns:minmax(0,1fr)}}
@@ -307,6 +319,16 @@ footer{border-top:1px solid var(--rule);padding-top:var(--s4);font-size:var(--s1
             <figcaption data-i18n="cap_students"></figcaption>
           </figure>
         </div>
+        <div>
+          <div class="roster-h"><h3 data-i18n="ros_h"></h3><span id="rostersum"></span></div>
+          <div class="filters">
+            <button class="chip" type="button" data-sf="all" aria-pressed="true" data-i18n="f_all"></button>
+            <button class="chip" type="button" data-sf="phd" aria-pressed="false" data-i18n="ros_phd"></button>
+            <button class="chip" type="button" data-sf="ms" aria-pressed="false" data-i18n="ros_ms"></button>
+            <button class="chip" type="button" data-sf="ug" aria-pressed="false" data-i18n="ros_ug"></button>
+          </div>
+          <div id="rosterlist"></div>
+        </div>
         <div class="recruit">
           <h3 data-i18n="rec_h"></h3>
           <p data-i18n="rec_d"></p>
@@ -400,6 +422,8 @@ en:{
  h_talks:"Conference presentations & invited talks", h_ext:"Extension and industry training",
  h_students:"Working with graduate students",
  stu_d:"Many of the articles above were written with master's and doctoral students at the Graduate Institute of Bio-Industry Management, many of them international students from across Asia. Students take the lead as first authors, and their projects often start from a real question raised by producers, markets or government partners.",
+ ros_h:"Students advised", ros_phd:"Ph.D.", ros_ms:"Master's", ros_ems:"Master's (in-service)", ros_ug:"Undergraduate", ros_now:"Current students", ros_tent:" (tentative)",
+ ros_year:(y)=>`${y+1911}–${String(y+1912).slice(2)}`, ros_n:(n)=>`${n}`, ros_sum:(n,c)=>`${n} students from ${c} countries and regions`,
  rec_h:"Prospective students", rec_d:"I welcome students interested in agri-food marketing, consumer economics, livestock market forecasting, and local food systems. Please email a short CV and a paragraph about the question you want to study.",
  h_cv:"Positions, education and service", h_pos:"Positions", h_edu:"Education", h_service:"Leadership & service", h_review:"Journal reviewing", h_skills:"Methods & tools",
  sk_methods:"Regression analysis for cross-sectional and panel data, spatial econometrics, survey and questionnaire design, efficiency analysis (DEA/SFA), and policy evaluation.",
@@ -435,6 +459,8 @@ role:"國立中興大學 <a href='https://biem.nchu.edu.tw/%E6%9C%AC%E6%89%80%E6
  h_talks:"研討會發表與受邀演講", h_ext:"推廣教育與產業訓練",
  h_students:"研究生指導",
  stu_d:"上列許多論文是與生物產業管理研究所的碩、博士生共同完成，其中不少是來自亞洲各國的國際學生。學生以第一作者身分主導研究，題目常源自生產者、市場或政府合作單位提出的實際問題。",
+ ros_h:"歷年指導學生", ros_phd:"博士班", ros_ms:"碩士班", ros_ems:"碩士在職專班", ros_ug:"大學部專題", ros_now:"在學中", ros_tent:"（尚未正式）",
+ ros_year:(y)=>`${y} 學年度`, ros_n:(n)=>`${n}`, ros_sum:(n,c)=>`${n} 位學生，來自 ${c} 個國家與地區`,
  rec_h:"歡迎有興趣的同學", rec_d:"歡迎對農產食品行銷、消費者經濟、畜產市場預測及在地糧食體系有興趣的同學與我聯繫。請以電子郵件寄送簡歷，並簡述你想研究的問題。",
  h_cv:"經歷、學歷與服務", h_pos:"經歷", h_edu:"學歷", h_service:"領導與學術服務", h_review:"期刊審稿", h_skills:"研究方法與工具",
  sk_methods:"橫斷面與追蹤資料迴歸分析、空間計量、問卷設計與調查分析、效率分析（DEA/SFA）、公共政策經濟分析。",
@@ -491,7 +517,7 @@ function i18n(){
   $$("[data-i18n-html]").forEach(el=>el.innerHTML=d[el.dataset.i18nHtml]);
   $$("[data-i18n-ph]").forEach(el=>el.placeholder=d[el.dataset.i18nPh]);
   $$(".tools button").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.lang===lang)));
-  renderStats(); renderCV(); renderPubs(); renderProjects();
+  renderStats(); renderCV(); renderPubs(); renderProjects(); renderRoster();
 }
 
 function renderStats(){
@@ -544,6 +570,89 @@ function renderProjects(){
   if(!open.size){open.add(years[0]);open.add(years[1]);}
   $("#projlist").innerHTML=years.map(y=>`<details class="block" data-y="${y}" ${open.has(y)?"open":""}><summary><span class="yr">${y}</span><span class="ct">${d.items(by[y].length)}</span></summary><ol class="refs">${by[y].map(p=>`<li>${esc(p.t.replace(/^Yang, S\.-H\. \(\d{4}(, \w+)?\)\.\s*/,""))}</li>`).join("")}</ol></details>`).join("");
 }
+
+// ---- student roster ----
+// To add a student, copy one line and edit it.
+// y: graduation year (ROC academic year), zh / en: name, c: [中文國籍, English] (leave out to keep it private), d: phd | ms | ems | ug, t: thesis title
+// Chinese titles appear only on the Chinese page. For the English page, add te:"official English title".
+// CURRENT: students with this year or later are listed under "Current students". Raise it by 1 each year.
+const CURRENT = 116;
+// Total countries and regions, counting students whose nationality is not shown.
+const COUNTRIES = 16;
+const STUDENTS = [
+ {"y": 116, "zh": "戴迪", "en": "Dedi Saputra", "d": "phd", "t": "Green Information, Eco-Label Confusion and AI Reliance"},
+ {"y": 116, "zh": "鄧雅文", "en": "Ayan Abdillahi Aden", "d": "ms", "t": "Agricultural Inputs and Smallholder Productivity"},
+ {"y": 116, "zh": "章孫傑", "en": "Jonson Maguyon Javier", "d": "phd", "t": "Honey Fraud Information and Authenticity Preferences"},
+ {"y": 116, "zh": "何迪洋", "en": "Anang Nur Ardiyanto", "d": "phd", "t": "Stated Importance vs. Willingness to Pay for Fresh Eggs"},
+ {"y": 116, "zh": "方博恩", "en": "Bonnke Fofanah", "d": "ms", "t": "Extension Services and Women Vegetable Farmers"},
+ {"y": 116, "zh": "方南德", "en": "Fernando Gomez", "d": "ms", "t": "Climate-Smart Practices among Women Onion Farmers"},
+ {"y": 116, "zh": "何宜儒", "en": "Yi-Ju Ho", "d": "ms", "t": ""},
+ {"y": 116, "zh": "瑪林", "en": "Normalyn Tibao Longay", "d": "phd", "t": "Consumer Preferences in Taiwan’s Wine Market"},
+ {"y": 116, "zh": "安睿知", "en": "Cristine Joy T. Enriquez", "d": "phd", "t": "A Study of Handwoven Textiles"},
+ {"y": 116, "zh": "艾拉米", "en": "Abhirami Prasannan Sobhana", "d": "ms", "t": "Green Agricultural Innovation: A Patent Study"},
+ {"y": 116, "zh": "潘妤莉", "en": "Yuli Patmala", "d": "ms", "t": ""},
+ {"y": 116, "zh": "潘琳雅", "en": "Pramila Dhakal", "d": "phd", "t": "Consumer Valuation of Vegetable Box Services"},
+ {"y": 114, "zh": "李亭緗", "en": "Lee, Ting-Hsiang", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "碳足跡標籤鮮奶之購買意願與願付溢價：標籤顏色與資訊呈現之探討"},
+ {"y": 114, "zh": "施俊宏", "en": "Siboniso Musa Msibi", "c": ["史瓦帝尼", "Eswatini"], "d": "ms", "t": "氣候變異、市場誘因與投入成本壓力對史瓦帝尼玉米產量動態之影響：ARDL 分析"},
+ {"y": 114, "zh": "郭美樂", "en": "Suzan Thomas Kobelo", "c": ["坦尚尼亞", "Tanzania"], "d": "ms", "t": "台灣蛋雞產業死亡率與產蛋效率影響因素之實證探討"},
+ {"y": 114, "zh": "鍾琬菁", "en": "Vanessa Aurellia Reva", "c": ["印尼", "Indonesia"], "d": "ms", "t": "以人工智慧洞察為基礎之印尼與臺灣消費者對植物肉態度之分析"},
+ {"y": 114, "zh": "馮夏", "en": "Valdine Versaillot", "c": ["海地", "Haiti"], "d": "ms", "t": "興大農夫市集對學生飲食知識之影響分析"},
+ {"y": 114, "zh": "賴雨姍", "en": "", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "探討知識、行動應用與飲用背景對葡萄酒願付價格之影響"},
+ {"y": 114, "zh": "廖阡驊", "en": "Liu Chin Wah", "c": ["香港", "Hong Kong"], "d": "ms", "t": "台灣消費者對動物福利標章鮮奶之購買偏好與願付價格研究"},
+ {"y": 114, "zh": "楊詠翔", "en": "", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "不同食農教育內容對蜂蜜消費者購買意願之研究"},
+ {"y": 114, "zh": "林妙玲", "en": "Lin, Miao-Ling", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "應用選擇型聯合分析法探討女性選擇月子餐與產後護理機構支付意願之研究"},
+ {"y": 113, "zh": "柳怡萱", "en": "Liu Yi Xuan", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "台灣農會直播影響消費者購買農產品意向之研究"},
+ {"y": 113, "zh": "朱苙亞", "en": "Chu, Li-Ya", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "國產與進口豬肉感官品評研究-以大學學生為例"},
+ {"y": 112, "zh": "林志仁", "en": "Lin, Chih-Jen", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "臺灣消費者對於生鮮鵪鶉蛋之購買行為分析"},
+ {"y": 111, "zh": "庄秉勛", "en": "Chun Bing Xun", "c": ["馬來西亞", "Malaysia"], "d": "ms", "t": "新冠疫情影響農友加入社區支持型農業制度之意願分析-以興大有機農夫市集為例"},
+ {"y": 111, "zh": "李沛芸", "en": "Lee, Pei-Yun", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "消費者對臺灣市售與農夫市集蔬菜箱的偏好與願付價格之分析"},
+ {"y": 111, "zh": "薛牧瑀", "en": "Tammy Hsieh", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "手持式紅外線熱像儀於豬隻生產管理之可行性評估"},
+ {"y": 111, "zh": "蘭安媞", "en": "Widya Kartika Laksmawati", "c": ["印尼", "Indonesia"], "d": "ms", "t": "社群影響和氣候變遷議題影響消費者對碳足跡標籤行為意向之研究"},
+ {"y": 110, "zh": "周奕敏", "en": "Chou, Yi-Ming", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "臺灣飼料玉米現貨價格預測之研究 - 以價格預期心理之驗證分析"},
+ {"y": 110, "zh": "林湯唯", "en": "E. A. Lintang Wardyani", "c": ["印尼", "Indonesia"], "d": "ms", "t": "社區支持型農業制度應用於臺灣農夫市集之可行性研究"},
+ {"y": 109, "zh": "蘇亞迪", "en": "Ardiansyah Azhary Suhandoko", "c": ["印尼", "Indonesia"], "d": "ms", "t": "臺灣傳統市場消費者對肉品額外營養資訊之偏好與願付溢價"},
+ {"y": 109, "zh": "何健銘", "en": "He, Jian-Ming", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "臺灣消費者購買茶葉行為意圖之研究－延伸型計畫行為理論之應用"},
+ {"y": 109, "zh": "文容嘉", "en": "Widya Satya Nugraha", "c": ["印尼", "Indonesia"], "d": "ms", "t": "傳統市場肉品安全屬性之消費者偏好與市場區隔"},
+ {"y": 109, "zh": "林琬宥", "en": "Punnaros Pisarn", "c": ["泰國", "Thailand"], "d": "ms", "t": "消費者對社區支持型農業之態度 - 興大有機農夫市集個案研究"},
+ {"y": 109, "zh": "顏暐佳", "en": "Yen, Wei-Chia", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "臺灣農夫市集消費者採用行動支付之購買意圖研究"},
+ {"y": 109, "zh": "武阮明莊", "en": "Vo Nguyen Thi Minh Trang", "c": ["越南", "Vietnam"], "d": "ms", "t": "臺灣消費者對生鮮食材箱之偏好 - 以選擇實驗法分析"},
+ {"y": 109, "zh": "潘小蓮", "en": "Phan Thi Thu Huong", "c": ["越南", "Vietnam"], "d": "ms", "t": "在傳統市場及超市購買雞蛋掃描QR碼的消費者意圖與感興趣資訊之研究"},
+ {"y": 107, "zh": "潘貝拉", "en": "Bella Pebriyani Panjaitan", "c": ["印尼", "Indonesia"], "d": "ms", "t": "消費者偏好對進口農產品之食物價值研究 - 以日本、台灣、印尼為例"},
+ {"y": 107, "zh": "李珮瑜", "en": "Li, Pei-Yu", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "新風格食材商店之商店氛圍對消費者認知價值、商店形象與購買意圖之影響"},
+ {"y": 107, "zh": "洪峻凱", "en": "Hung, Chun-Kai", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "以資料包絡分析法探討臺灣養豬產業生產效率之研究"},
+ {"y": 107, "zh": "唐婉庭", "en": "Tang, Wan-Ting", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "以時間序列法檢測台灣雞蛋產地價格模型與預測比較分析"},
+ {"y": 106, "zh": "林育廣", "en": "Lin, Yu-Kuang", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "探討不同類型水族店家影響高顧客忠誠度之消費行為研究"},
+ {"y": 106, "zh": "諾威森", "en": "Wilson Nordesty", "c": ["海地", "Haiti"], "d": "ms", "t": "公平貿易能否成為海地咖啡產業的解決方案？"},
+ {"y": 105, "zh": "廖晏瑜", "en": "", "c": ["臺灣", "Taiwan"], "d": "ems", "t": "以焦點團體訪談法探究傳統市場消費者對生鮮肉品購買行為之研究"},
+ {"y": 105, "zh": "許致維", "en": "", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "消費者特性與傳統市場特性之忠誠度行為研究"},
+ {"y": 105, "zh": "劉芮君", "en": "Liu, Jui-Chun", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "鮮榨果汁健康效益認知對購買意願的影響-以感官品評整體喜好程度為中介變項"},
+ {"y": 105, "zh": "簡謙任", "en": "Chien, Chien-Jen", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "制度信任、知覺風險、購買意圖之研究-以新食安制度下豬肉加工品為例"},
+ {"y": 105, "zh": "王勝洲", "en": "", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "情境涉入為中介變項評估官方評選與價格敏感度之影響-以農漁會百大精品為例"},
+ {"y": 105, "zh": "蔡易穎", "en": "", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "台灣都市地區白蟻危害現況與消費者防治決策調查"},
+ {"y": 105, "zh": "周宗翰", "en": "Chou, Tsung-Han", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "台灣傳統市場消費者對肉品資訊需求之研究"},
+ {"y": 104, "zh": "王馨平、張采妮、林昭儀", "en": "", "c": ["臺灣", "Taiwan"], "d": "ug", "t": "The Eco-Friendly choices and Consumer Behavior: The Case of Self-Service Beverage Machine"},
+ {"y": 104, "zh": "", "en": "Jodean Remengesau", "c": ["帛琉", "Palau"], "d": "ug", "t": "Food Security in Palau: Through the Fishermen’s Perspective"},
+ {"y": 103, "zh": "彭聖瀛", "en": "Peng, Sheng-Ying", "c": ["臺灣", "Taiwan"], "d": "ms", "t": "台灣應用設施栽培蔬菜之生產效率研究"}
+];
+let sfilt="all";
+function renderRoster(){
+  const d=T[lang], zh=lang==="zh";
+  const people=STUDENTS.reduce((n,s)=>n+(s.zh?s.zh.split("、").length:1),0);
+  $("#rostersum").textContent=d.ros_sum(people,COUNTRIES);
+  const list=STUDENTS.filter(s=>sfilt==="all"||s.d===sfilt||(sfilt==="ms"&&s.d==="ems"));
+  const by=new Map(); list.forEach(s=>{const k=s.y>=CURRENT?"now":s.y; by.set(k,[...(by.get(k)||[]),s]);});
+  const open=new Set($$("#rosterlist details[open]").map(x=>x.dataset.k));
+  const first=!$("#rosterlist").children.length;
+  $("#rosterlist").innerHTML=[...by].map(([k,ss])=>{
+    const n=ss.reduce((m,s)=>m+(s.zh?s.zh.split("、").length:1),0);
+    const isOpen=sfilt!=="all"||open.has(String(k))||(first&&k==="now");
+    const topic=s=>{const t=zh?s.t:(s.te||(/[\u3400-\u9fff]/.test(s.t)?"":s.t)); return t&&s.y>=CURRENT?t+d.ros_tent:t;};
+    const bare=!ss.some(topic);
+    return `<details class="block" data-k="${k}" ${isOpen?"open":""}><summary><span class="yr">${k==="now"?d.ros_now:d.ros_year(k)}</span><span class="ct">${d.ros_n(n)}</span></summary><ol class="roster${bare?" bare":""}">${ss.map(s=>{
+      const a=zh?(s.zh||s.en):(s.en||s.zh), b=zh?(s.zh?s.en:""):(s.en?s.zh:"");
+      return `<li><div class="who"><b>${esc(a)}</b>${b?`<small>${esc(b)}</small>`:""}<small>${d["ros_"+s.d]}${s.c?" · "+(zh?s.c[0]:s.c[1]):""}</small></div>${topic(s)?`<div class="topic">${esc(topic(s))}</div>`:""}</li>`;}).join("")}</ol></details>`;}).join("");
+}
+$$(".chip[data-sf]").forEach(c=>c.addEventListener("click",()=>{sfilt=c.dataset.sf;$$(".chip[data-sf]").forEach(x=>x.setAttribute("aria-pressed",String(x===c)));if(sfilt==="all")$("#rosterlist").innerHTML="";renderRoster();}));
 
 // ---- static lists ----
 (function(){
